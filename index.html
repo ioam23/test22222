@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Auto Joiner</title>
+  <style>
+    :root{
+      --bg:#0f1113;
+      --card:#2b2d30;
+      --card-2:#232428;
+      --muted:#9aa0a6;
+      --accent:#3b82f6;
+      --pink:#ff4da6;
+      --purple:#7f5af0;
+      --pill-bg:#151619;
+      --mono-bg:#0b0b0b;
+      --mono-text:#d8d8d8;
+    }
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,#0b0b0c 0%, #0f1113 100%);font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;}
+    .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px;}
+    .card{width:820px;max-width:95%;background:linear-gradient(180deg,var(--card),var(--card-2));border-radius:10px;padding:22px;box-shadow:0 6px 30px rgba(0,0,0,0.6);color:#e6e9ee;border:1px solid rgba(255,255,255,0.03)}
+    .header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+    .leftbar{width:6px;height:44px;background:linear-gradient(180deg,var(--purple),var(--pink));border-radius:4px;opacity:0.95}
+    .title{font-weight:700;font-size:18px}
+    .sub{color:var(--muted);font-size:13px;margin-top:6px}
+    .code-block{background:var(--mono-bg);padding:14px;border-radius:8px;margin:14px 0;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", monospace;color:var(--mono-text);font-size:15px;display:flex;align-items:center;justify-content:space-between}
+    .code-left{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .code-left .name{font-weight:700;margin-right:12px}
+    .code-left .income{color:#ffd166;font-weight:700;margin-right:12px}
+    .code-left .rarity{color:#94f9f0;margin-right:8px}
+    .badges{display:flex;gap:8px;align-items:center;margin:12px 0}
+    .pill{background:var(--pill-bg);padding:8px 10px;border-radius:8px;color:var(--mono-text);display:inline-flex;gap:8px;align-items:center;font-size:13px}
+    .pill .icon{width:18px;height:18px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;color:white;background:linear-gradient(90deg,var(--purple),var(--pink));}
+    .join-link{display:inline-block;margin:12px 0;color:var(--accent);font-weight:700;text-decoration:none}
+    .footer{color:var(--muted);font-size:13px;margin-top:14px;display:flex;align-items:center;justify-content:space-between}
+    .join-btn{background:linear-gradient(90deg,var(--accent),#1e60d6);color:white;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:700;}
+    .small{font-size:12px;color:var(--muted)}
+    .meta-row{display:flex;gap:12px;align-items:center}
+    @media (max-width:560px){
+      .card{padding:14px}
+      .code-block{flex-direction:column;align-items:flex-start;gap:10px}
+      .meta-row{flex-direction:column;align-items:flex-start}
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" id="card">
+      <div class="header">
+        <div class="leftbar" aria-hidden="true"></div>
+        <div>
+          <div class="title" id="cardTitle">—</div>
+          <div class="sub" id="cardSubtitle">—</div>
+        </div>
+      </div>
+
+      <div class="code-block" id="codeBlock">
+        <div class="code-left">
+          <span class="name" id="crName">Name</span>
+          <span class="income" id="crIncome">$0.00M/s</span>
+          <span class="rarity" id="crRarity">Rarity</span>
+          <span class="mut" id="crMutation" style="color:#6ef0d3">[Mutation]</span>
+        </div>
+        <div class="code-right small" id="crHits">1 hits • total</div>
+      </div>
+
+      <div class="badges">
+        <div class="pill"><span class="icon">ID</span><span id="crServer">unknown</span></div>
+        <div class="pill"><span class="icon">👥</span><span id="crPlayers">0/0</span></div>
+        <a id="joinLink" class="join-link" href="#" target="_blank" rel="noopener noreferrer">join</a>
+      </div>
+
+      <div class="footer">
+        <div>
+          <div class="small" id="crOwnerPrice">Owner • Price • Time</div>
+        </div>
+        <a id="joinBtn" class="join-btn" href="#" target="_blank" rel="noopener noreferrer">JOIN</a>
+      </div>
+
+      <div style="margin-top:10px">
+        <div style="color:var(--muted);font-size:12px">If this page doesn't redirect automatically, press JOIN. You can also copy the Job ID shown above.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function(){
+      // Default place id; change this if you use a different PLACE_ID
+      const DEFAULT_PLACE_ID = "109983668079237";
+
+      // Helpers
+      function qs(name){
+        const params = new URLSearchParams(window.location.search);
+        return params.get(name);
+      }
+
+      function formatIncomeRaw(value){
+        if (value == null) return "$0/s";
+        // If value contains non-digits like "$21.00M/s" or "21.00M/s", return as-is
+        if (typeof value === "string"){
+          if (value.match(/[A-Za-z]/)) return value.replace(/\s+/g,'');
+          // if numeric string, parse to number below
+        }
+        const num = Number(value);
+        if (isNaN(num)) return String(value);
+        if (num >= 1e9) return "$" + (num/1e9).toFixed(2) + "B/s";
+        if (num >= 1e6) return "$" + (num/1e6).toFixed(2) + "M/s";
+        if (num >= 1e3) return "$" + (num/1e3).toFixed(2) + "K/s";
+        return "$" + num.toFixed(0) + "/s";
+      }
+
+      // Read allowed query params
+      const jobid = qs("jobid") || qs("jobId") || qs("server") || "";
+      const name = qs("name") || qs("displayName") || qs("title") || qs("owner") || "Unknown";
+      const income = qs("income") || qs("incomeText") || qs("value") || "";
+      const mutation = qs("mutation") || qs("mut") || "Unknown";
+      const rarity = qs("rarity") || "Unknown";
+      const price = qs("price") || "Unknown";
+      const owner = qs("owner") || qs("player") || "";
+      const players = qs("players") || qs("p") || "";
+      const maxPlayers = qs("maxPlayers") || qs("max") || "";
+      const hits = qs("hits") || "1";
+
+      // Element references
+      const crName = document.getElementById("crName");
+      const crIncome = document.getElementById("crIncome");
+      const crRarity = document.getElementById("crRarity");
+      const crMutation = document.getElementById("crMutation");
+      const crHits = document.getElementById("crHits");
+      const crServer = document.getElementById("crServer");
+      const crPlayers = document.getElementById("crPlayers");
+      const joinLink = document.getElementById("joinLink");
+      const joinBtn = document.getElementById("joinBtn");
+      const cardTitle = document.getElementById("cardTitle");
+      const cardSubtitle = document.getElementById("cardSubtitle");
+      const crOwnerPrice = document.getElementById("crOwnerPrice");
+
+      // Populate
+      crName.textContent = name;
+      crIncome.textContent = formatIncomeRaw(income);
+      crRarity.textContent = rarity;
+      crMutation.textContent = "[" + mutation + "]";
+      crHits.textContent = `${hits} hits • ${formatIncomeRaw(income)} total`;
+      crServer.textContent = jobid || "Unknown";
+      crPlayers.textContent = (players ? players : (owner ? "?" : "0")) + "/" + (maxPlayers || "8");
+      cardTitle.textContent = `${name}'s Base`;
+      cardSubtitle.textContent = `${hits} hits • ${formatIncomeRaw(income)} total`;
+      crOwnerPrice.textContent = `${owner || "Unknown"} • ${price || "Unknown"} • ${new Date().toLocaleString()}`;
+
+      // Build the Roblox join URL. This is the link users will be sent to (direct to Roblox game with privateHostId)
+      const place = qs("place") || qs("placeid") || DEFAULT_PLACE_ID;
+      const robloxJoinUrl = jobid
+        ? `https://www.roblox.com/games/${place}/?privateHostId=${encodeURIComponent(jobid)}`
+        : `https://www.roblox.com/games/${place}`;
+
+      // Set join links to open the Roblox join URL (or fallback to game page)
+      joinLink.href = robloxJoinUrl;
+      joinBtn.href = robloxJoinUrl;
+
+      // Optionally auto-redirect after a short delay (disabled by default). Uncomment to enable.
+      // if (jobid) setTimeout(()=> window.location.href = robloxJoinUrl, 1200);
+
+      // If missing jobid show a subtle warning
+      if (!jobid){
+        const warn = document.createElement("div");
+        warn.textContent = "No jobid provided in the URL. The JOIN button will open the game page instead of a specific server.";
+        warn.style.color = "#ffcc66";
+        warn.style.marginTop = "12px";
+        warn.style.fontSize = "13px";
+        document.getElementById("card").appendChild(warn);
+      }
+    })();
+  </script>
+</body>
+</html>
